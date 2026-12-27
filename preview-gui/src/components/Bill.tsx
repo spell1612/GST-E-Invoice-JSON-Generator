@@ -5,7 +5,7 @@ import EditForm from "./EditForm";
 import ShippingAddress from "./ShippingAddress";
 import Button from "./Button";
 
-const Bill = ({ saveBillData, index, bill }: BillDisplayProps) => {
+const Bill = ({ saveBillData, index, bill, originalBill }: BillDisplayProps) => {
   const [showEditForm, setShowEditForm] = useState(false);
 
   const handleClick = () => {
@@ -114,6 +114,7 @@ const Bill = ({ saveBillData, index, bill }: BillDisplayProps) => {
           index={index}
           closeEditForm={onEditFormClose}
           bill={bill}
+          originalBill={originalBill}
         />
       ) : null}
     </Fragment>

@@ -1,21 +1,13 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { BillProps, Invoice, Item} from "../types/type";
 import EditItemRow from "./EditProductRow";
 import ShippingAddressForm from "./ShippingAddressForm";
 import Button from "./Button";
 import { itemKeySet, numberKeySet, shippingDetails } from "../utils/constants";
 
-const EditForm = ({ saveBillData, index, closeEditForm, bill }: BillProps) => {
+const EditForm = ({ saveBillData, index, closeEditForm, bill, originalBill }: BillProps) => {
   const [billData, setBillData] = useState(bill);
-  const [showShippingAddressForm, setShowShippingAddressForm] = useState(Boolean);
-
-  useEffect(() => {
-    if (billData.ShipDtls) {
-      setShowShippingAddressForm(true);
-    } else {
-      setShowShippingAddressForm(false);
-    }
-  }, []);
+  const showShippingAddressForm = Boolean(billData.ShipDtls);
 
   const handleChange: React.ChangeEventHandler<HTMLInputElement> = (event) => {
     let value: string | number = event.target.value;
@@ -58,18 +50,10 @@ const EditForm = ({ saveBillData, index, closeEditForm, bill }: BillProps) => {
   };
 
   const handleShippingButtonClick = () => {
-    
-
-    if (!showShippingAddressForm) {
-      setShowShippingAddressForm(true);
-      setBillData((billInfo: Invoice) => ({
-        ...billInfo,
-        ShipDtls: shippingDetails,
-      }));
-    } else {
-      setShowShippingAddressForm(false);
-      billData.ShipDtls = null;
-    }
+    setBillData((billInfo) => ({
+      ...billInfo,
+      ShipDtls: billInfo.ShipDtls ? null : shippingDetails,
+    }));
   };
 
   return (
@@ -267,6 +251,12 @@ const EditForm = ({ saveBillData, index, closeEditForm, bill }: BillProps) => {
           </form>
         </div>
         <div className="px-3 gap-3 pb-3 d-flex justify-content-end ">
+          <Button
+            onClick={() => setBillData(originalBill)}
+            className="btn-secondary"
+            text="Reset"
+            icon="restart_alt"
+          />
           <Button onClick={closeEditForm} className="btn-secondary" text="Close" icon="close" />
           <Button onClick={saveButtonClick} className="btn-success" text="Save" icon="save" />
         </div>

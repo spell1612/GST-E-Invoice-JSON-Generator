@@ -47,6 +47,7 @@ export interface DocDetails {
 }
 
 export interface BillDisplayProps {
+  originalBill: Invoice;
   bill: Invoice;
   index: number;
   saveBillData: (arg0: number, arg1: Invoice) => void;
@@ -82,5 +83,6 @@ export interface EditFormProps {
 }
 
 export interface ToolbarProps {
+  resetData: () => void;
   exportData: () => void;
 }
