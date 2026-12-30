@@ -1,5 +1,3 @@
-import { shippingDetails } from "../utils/constants";
-
 export interface Invoice {
   DocDtls: DocDetails;
   BuyerDtls: BuyerDetails;
@@ -39,7 +37,16 @@ export interface BuyerDetails {
   Pin: number;
 }
 
-type ShippingDetails = typeof shippingDetails;
+export interface ShippingDetails {
+  Gstin?: string | null;
+  LglNm: string;
+  TrdNm?: string | null;
+  Addr1: string;
+  Addr2?: string | null;
+  Loc: string;
+  Pin: number;
+  Stcd: string;
+}
 
 export interface DocDetails {
   No: string;
@@ -71,6 +78,7 @@ export interface ItemRowProps {
 export interface ShippingFormProps {
   billData: Invoice;
   handleChange: React.ChangeEventHandler<HTMLInputElement>;
+  errors?: Record<string, string>;
 }
 
 export interface ShippingDetailsProps {
