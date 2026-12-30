@@ -1,31 +1,46 @@
-import { useEffect, useState } from "react";
-import { BillProps, Invoice, Item} from "../types/type";
+import { useState } from "react";
+import { BillProps, Invoice, Item } from "../types/type";
 import EditItemRow from "./EditProductRow";
 import ShippingAddressForm from "./ShippingAddressForm";
 import Button from "./Button";
 import { itemKeySet, numberKeySet, shippingDetails } from "../utils/constants";
+import {
+  ValidationErrors,
+  sanitizePinCodeInput,
+  sanitizeStateCodeInput,
+  validateInvoice,
+} from "../utils/validation";
 
 const EditForm = ({ saveBillData, index, closeEditForm, bill }: BillProps) => {
   const [billData, setBillData] = useState(bill);
-  const [showShippingAddressForm, setShowShippingAddressForm] = useState(Boolean);
+  const [showShippingAddressForm, setShowShippingAddressForm] = useState(Boolean(bill.ShipDtls));
+  const [errors, setErrors] = useState<ValidationErrors>({});
 
-  useEffect(() => {
-    if (billData.ShipDtls) {
-      setShowShippingAddressForm(true);
-    } else {
-      setShowShippingAddressForm(false);
-    }
-  }, []);
+  const clearFieldError = (fieldName: string) => {
+    setErrors((prev) => {
+      if (!prev[fieldName]) return prev;
+      const next = { ...prev };
+      delete next[fieldName];
+      return next;
+    });
+  };
 
   const handleChange: React.ChangeEventHandler<HTMLInputElement> = (event) => {
     let value: string | number = event.target.value;
     const name = event.target.name;
     const [nameA, nameB] = name.split(".");
 
-    if (numberKeySet.has(nameB)) {
+    if (name === "ShipDtls.Stcd") {
+      value = sanitizeStateCodeInput(value);
+    } else if (name === "ShipDtls.Gstin" || name === "BuyerDtls.Gstin") {
+      value = value.toUpperCase();
+    } else if (nameB === "Pin") {
+      value = sanitizePinCodeInput(value);
+    } else if (numberKeySet.has(nameB)) {
       value = parseFloat(value);
     }
 
+    clearFieldError(name);
     setBillData((billInfo: Invoice) => ({
       ...billInfo,
       [nameA]: {
@@ -35,22 +50,30 @@ const EditForm = ({ saveBillData, index, closeEditForm, bill }: BillProps) => {
     }));
   };
 
-  const handleProduct = (name: string, value: string | number, index: number) => {
+  const handleProduct = (name: string, value: string | number, itemIndex: number) => {
     if (itemKeySet.has(name)) {
       value = parseFloat(value?.toString());
     }
 
+    clearFieldError(`ItemList.${itemIndex}.${name}`);
     setBillData((billInfo: Invoice) => ({
       ...billInfo,
       ItemList: [
-        ...billInfo.ItemList.slice(0, index),
-        { ...billInfo.ItemList[index], [name]: value },
-        ...billInfo.ItemList.slice(index + 1),
+        ...billInfo.ItemList.slice(0, itemIndex),
+        { ...billInfo.ItemList[itemIndex], [name]: value },
+        ...billInfo.ItemList.slice(itemIndex + 1),
       ],
     }));
   };
 
   const saveButtonClick = () => {
+    const validationErrors = validateInvoice(billData);
+    if (Object.keys(validationErrors).length > 0) {
+      setErrors(validationErrors);
+      return;
+    }
+
+    setErrors({});
     saveBillData(index, billData);
     if (closeEditForm) {
       closeEditForm();
@@ -58,19 +81,29 @@ const EditForm = ({ saveBillData, index, closeEditForm, bill }: BillProps) => {
   };
 
   const handleShippingButtonClick = () => {
-    
-
     if (!showShippingAddressForm) {
       setShowShippingAddressForm(true);
       setBillData((billInfo: Invoice) => ({
         ...billInfo,
-        ShipDtls: shippingDetails,
+        ShipDtls: { ...shippingDetails },
       }));
     } else {
       setShowShippingAddressForm(false);
-      billData.ShipDtls = null;
+      setBillData((billInfo: Invoice) => ({
+        ...billInfo,
+        ShipDtls: null,
+      }));
+      setErrors((prev) =>
+        Object.fromEntries(
+          Object.entries(prev).filter(([key]) => !key.startsWith("ShipDtls"))
+        )
+      );
     }
   };
+
+  const nonShippingErrors = Object.entries(errors).filter(
+    ([key]) => !key.startsWith("ShipDtls")
+  );
 
   return (
     <div className="overlay">
@@ -138,10 +171,13 @@ const EditForm = ({ saveBillData, index, closeEditForm, bill }: BillProps) => {
                   </label>
                   <input
                     className="col-2"
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={6}
                     onChange={handleChange}
-                    pattern="[1-9]{1}[0-9]{5}"
+                    pattern="[1-9][0-9]{5}"
                     name="BuyerDtls.Pin"
-                    value={billData.BuyerDtls.Pin}
+                    value={billData.BuyerDtls.Pin ? billData.BuyerDtls.Pin : ""}
                   ></input>
                 </div>
               </div>
@@ -176,7 +212,11 @@ const EditForm = ({ saveBillData, index, closeEditForm, bill }: BillProps) => {
                 icon={showShippingAddressForm ? "expand_more" : "chevron_right"}
               />
               {showShippingAddressForm ? (
-                <ShippingAddressForm billData={billData} handleChange={handleChange} />
+                <ShippingAddressForm
+                  billData={billData}
+                  handleChange={handleChange}
+                  errors={errors}
+                />
               ) : null}
             </div>
 
@@ -266,6 +306,19 @@ const EditForm = ({ saveBillData, index, closeEditForm, bill }: BillProps) => {
             </div>
           </form>
         </div>
+        {Object.keys(errors).length > 0 ? (
+          <div className="mx-3 mb-2 alert alert-danger py-2 px-3 small" role="alert">
+            {nonShippingErrors.length > 0 ? (
+              <ul className="mb-0 ps-3">
+                {nonShippingErrors.map(([field, message]) => (
+                  <li key={field}>{message}</li>
+                ))}
+              </ul>
+            ) : (
+              <span>Please fix the highlighted shipping address errors before saving.</span>
+            )}
+          </div>
+        ) : null}
         <div className="px-3 gap-3 pb-3 d-flex justify-content-end ">
           <Button onClick={closeEditForm} className="btn-secondary" text="Close" icon="close" />
           <Button onClick={saveButtonClick} className="btn-success" text="Save" icon="save" />
